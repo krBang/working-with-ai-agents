@@ -1,10 +1,10 @@
 # 제가 AI 코딩 에이전트를 실무에서 쓰는 방법
 
-> 운영 중인 백엔드를 맡으면서 AI 코딩 에이전트(Claude Code, Codex)에게 **무엇을 맡기고 무엇을 직접 결정하는지**, 제가 실제로 일하는 방식을 외부에 공유하려고 정리했습니다.
+> 운영 중인 백엔드를 맡으면서 AI 코딩 에이전트(Claude Code, Codex, Gemini)에게 **무엇을 맡기고 무엇을 직접 결정하는지**, 제가 실제로 일하는 방식을 외부에 공유하려고 정리했습니다.
 > 다루는 것은 "어떻게 일하는가"입니다. 실제 코드는 일부러 넣지 않았고, 효과를 수치로 내세우지도 않았습니다. 대신 일하면서 부딪힌 실패와, 그 뒤에 바꾼 원칙·절차·안전장치·기억 체계·멀티 에이전트 협업 방식을 **이유와 함께** 적었습니다.
 > 정답이나 모범 사례를 제시하려는 것은 아닙니다. 비슷한 고민을 하는 분께 참고가 되면 좋겠습니다.
 
-*How I work with AI coding agents (Claude Code, Codex) on a production backend — what I delegate, what I decide myself, and the principles, procedures, guardrails, memory design and multi-agent setup I ended up with, each with the failure that created it. The implementation code is intentionally left out, and I don't claim results in numbers — the focus is how I work and why.*
+*How I work with AI coding agents (Claude Code, Codex, Gemini) on a production backend — what I delegate, what I decide myself, and the principles, procedures, guardrails, memory design and multi-agent setup I ended up with, each with the failure that created it. The implementation code is intentionally left out, and I don't claim results in numbers — the focus is how I work and why.*
 
 ---
 
@@ -34,7 +34,7 @@
 
 ## 전체 구조
 
-- **사람 → 메인 에이전트**: 제가 지시하고 승인합니다. 메인 에이전트는 보조 에이전트에 일을 나눠 주고 결과를 검증합니다.
+- **사람 → 메인 에이전트**: 제가 지시하고 승인합니다. 메인(허브) 에이전트는 보조 에이전트 둘에게 일을 나눠 주고 결과를 검증합니다. 셋이 일하는 흐름은 [역할 분담 6절의 도식](07_multi-agent/03_roles-and-approval-relay.md#흐름)에 따로 그렸습니다.
 - **매 세션 읽는 것**: 규칙 파일(원칙·절차), 항상 로드되는 함정 파일, 기억 3층(일일노트 = 시간축 · 메모리 = 현재 상태 · 주제 문서 = 분석 정본)
 - **밖으로 나가는 행위**: 훅·권한이 차단하거나 확인을 받은 뒤에 Git·PR, 개발 환경 E2E 도구로 갑니다.
 - **개선 루프**: 실패 → 「실패 → 규칙」 목록 → 규칙 파일. 같은 실수가 반복되면 훅·도구로 올려 실행 단계에서 막습니다.
@@ -45,7 +45,7 @@
 ```mermaid
 flowchart LR
     U([사람]) -- 지시·승인 --> A[메인 에이전트]
-    A <-- 위임·검증 --> B[보조 에이전트]
+    A <-- 위임·검증 --> B[보조 에이전트 둘]
     R[규칙 파일<br/>원칙·절차] --> A
     T[함정 파일<br/>항상 로드] --> A
     subgraph M[기억 3층]
@@ -65,13 +65,13 @@ flowchart LR
 
 | 영역 | 내용 | 시작 문서 |
 |---|---|---|
-| 원칙 | 증거 우선, 승인 경계, 질문 매트릭스, 실행 규율, 규칙에 대한 규칙 — 18줄 요약 | [`01_principles/00_overview.md`](01_principles/00_overview.md) |
+| 원칙 | 증거 우선, 승인 경계, 질문 매트릭스, 실행 규율, 규칙에 대한 규칙 — 20줄 요약 | [`01_principles/00_overview.md`](01_principles/00_overview.md) |
 | 절차 | 세션 시작·마무리, 위임 루프, 분석·영향도, 개발 환경 검증, 운영 조회, Git·PR, 주간 개선 루프, 예약 루틴 | [`02_procedures/`](02_procedures/01_session-start-and-wrapup.md) |
 | 기억 체계 | 메모리 유형 4종, 인덱스 한 줄 원칙, 크기 한도, 정리 루틴, 도메인 함정 파일 | [`03_memory-system/01_design.md`](03_memory-system/01_design.md) |
 | 스킬 | 업무 보고, 개발 환경 검증, 쿼리 실행계획 점검, 메모리 정리 — 절차 문서 | [`04_skills/`](04_skills/README.md) |
 | 안전장치 설계 | 커밋·푸시·운영 DB 접근을 막고 확인받는 가드 훅, SQL 점검 훅, 입력 훅 — 설계와 이유 | [`05_hooks-and-scripts/`](05_hooks-and-scripts/README.md) |
 | 직접 만든 도구 | 개발 환경 E2E 자동화, 레포 횡단 참조 조회 — 왜·어떻게 만들고 평가했나 | [`06_tools-catalog/`](06_tools-catalog/README.md) |
-| 멀티 에이전트 | 두 에이전트의 역할 분담, 승인 전달, 메시징, 실제로 부딪힌 실패 | [`07_multi-agent/`](07_multi-agent/01_collaboration-rules.md) |
+| 멀티 에이전트 | 허브 하나와 보조 둘의 역할 분담, 승인 전달, 요청서, 파일로 주고받는 메시징, 실제로 부딪힌 실패 | [`07_multi-agent/`](07_multi-agent/01_collaboration-rules.md) |
 | 소통 | 보고 형식, 상태 표기(✅/⏳), 대신 쓰는 글의 톤, 쿼리 전달 형식 | [`08_communication/`](08_communication/01_reporting-format.md) |
 | 실패 → 규칙 | 실제로 겪은 실패와 그 뒤에 생긴 규칙, 강제 수준(문구·스킬·훅·도구) | [`09_lessons-learned.md`](09_lessons-learned.md) |
 | 변천 | 무엇을 어떤 순서로 도입했나 — 규칙 파일에서 훅·전용 도구까지 | [`10_timeline.md`](10_timeline.md) |
@@ -87,8 +87,7 @@ flowchart LR
 
 ## 참고해서 쓰시려면
 
-- `templates/CLAUDE.template.md`·`AGENTS.template.md`는 에이전트 규칙 파일의 템플릿입니다. 저는 워크스페이스 루트에 `CLAUDE.md`·`AGENTS.md`로 두고 씁니다. 가져다 쓰신다면 `<…>` 자리표시자를 채우고, 아직 겪지 않은 실패에 대한 줄은 지워도 괜찮습니다.
-  - 파일 이름에 `.template`을 붙인 것은, 이 저장소 안에서 에이전트를 실행해도 규칙으로 읽히지 않게 하려는 것입니다.
+- 제 규칙 파일은 템플릿에서 시작하지 않았습니다. 지시문 몇 줄로 시작해 실패할 때마다 한 줄씩 더했고, 너무 불어난 뒤에는 겹치는 줄을 합치고 낡은 줄을 지웠습니다([변천 2026년 10월](10_timeline.md)). `templates/`의 규칙 파일(`CLAUDE.template.md`·`AGENTS.template.md`)은 그렇게 살아남은 줄을 옮겨 둔 것이라, 줄마다 그 줄을 만든 실패가 있습니다. 파일 이름의 `.template`은 이 저장소 안에서 에이전트를 실행해도 규칙으로 읽히지 않게 붙였습니다.
 - 저는 규칙을 미리 쌓지 않고, 실패를 겪을 때마다 한 줄씩 더했습니다. [피드백 카탈로그](03_memory-system/04_feedback-catalog.md)는 그렇게 모인 줄을 "이런 실패가 나면 이 줄을 옮긴다"는 형태로 정리한 것입니다.
 - 제가 쓰는 환경은 다음과 같습니다. 다른 환경이면 "절차와 이유"는 그대로 쓰고 "명령과 경로"만 바꾸면 됩니다.
   - 여러 레포가 한 워크스페이스에 있고, 관계형 DB(PostgreSQL 계열)와 저장 프로시저·배치가 많은 백엔드
